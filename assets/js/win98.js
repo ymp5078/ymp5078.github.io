@@ -5,6 +5,14 @@
 (function () {
   'use strict';
 
+  // --- Always open at the top of the page ---
+  // Content scrolls inside #windowBody and the section nav writes #section-*
+  // hashes into the URL, so on revisit/reload the browser would otherwise
+  // restore the old scroll position (e.g. Services) or jump to the stale hash.
+  if ('scrollRestoration' in history) {
+    history.scrollRestoration = 'manual';
+  }
+
   // --- Boot Sequence ---
   var bootScreen = document.getElementById('bootScreen');
   var bootProgress = document.getElementById('bootProgress');
@@ -25,6 +33,7 @@
   ];
 
   var bootStep = 0;
+  var afterReveal = [];
   var bootInterval = setInterval(function () {
     bootStep++;
     var progress = (bootStep / bootMessages.length) * 100;
@@ -37,6 +46,15 @@
         if (bootScreen) bootScreen.classList.add('hidden');
         if (mainWindow) mainWindow.style.display = 'block';
         if (taskbar) taskbar.style.display = 'flex';
+        // Start at the top of the page, even if the browser restored a
+        // scroll position or the URL carries a stale #section-* hash.
+        if (scrollBox) scrollBox.scrollTop = 0;
+        window.scrollTo(0, 0);
+        if (location.hash) {
+          history.replaceState(null, '', location.pathname + location.search);
+        }
+        // Re-run section sync now that the window is visible and at the top.
+        afterReveal.forEach(function (fn) { fn(); });
       }, 100);
     }
   }, 45);
@@ -109,6 +127,9 @@
     });
 
     syncActiveNav();
+    // The first pass runs while the window is still hidden (all rects are 0,
+    // so the last section wins). Re-sync after the boot reveal puts us at top.
+    afterReveal.push(syncActiveNav);
   }
 
   // --- Publication search + tag filter ---
