@@ -47,12 +47,10 @@
         if (mainWindow) mainWindow.style.display = 'block';
         if (taskbar) taskbar.style.display = 'flex';
         // Start at the top of the page, even if the browser restored a
-        // scroll position or the URL carries a stale #section-* hash.
+        // scroll position; afterReveal handlers then consume any incoming
+        // #section-* deep link.
         if (scrollBox) scrollBox.scrollTop = 0;
         window.scrollTo(0, 0);
-        if (location.hash) {
-          history.replaceState(null, '', location.pathname + location.search);
-        }
         // Re-run section sync now that the window is visible and at the top.
         afterReveal.forEach(function (fn) { fn(); });
       }, 100);
@@ -122,8 +120,21 @@
           behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
           block: 'start'
         });
-        history.replaceState(null, '', '#' + id);
       });
+    });
+
+    // Deep links: honor #section-* only when it arrives with the URL (typed,
+    // shared, or bookmarked). The hash is consumed on load and tab clicks no
+    // longer write one, so reloads and revisits start at the top again.
+    afterReveal.push(function () {
+      if (!location.hash) return;
+      var id = decodeURIComponent(location.hash.slice(1));
+      var target = document.getElementById(id);
+      history.replaceState(null, '', location.pathname + location.search);
+      if (target && target.classList.contains('content-section')) {
+        activateSection(id);
+        target.scrollIntoView({ behavior: 'instant', block: 'start' });
+      }
     });
 
     syncActiveNav();
